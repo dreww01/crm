@@ -20,15 +20,13 @@ import { Dialogs } from '@/utils/dialogs'
 import { sessionStore } from '@/stores/session'
 import { FrappeUIProvider, setConfig } from 'frappe-ui'
 import { initColorScheme } from '@/utils/colorScheme'
-import { layoutFor } from '@/components/Layouts/layouts'
-import { computed, provide } from 'vue'
+import { appLayout as Layout } from '@/components/Layouts/layouts'
+import { provide } from 'vue'
 
 const session = sessionStore()
 provide('session', session)
 
 initColorScheme()
-
-const Layout = computed(() => layoutFor(window.innerWidth))
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)

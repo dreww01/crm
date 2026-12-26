@@ -1,10 +1,22 @@
+import { defineAsyncComponent, defineComponent, h } from 'vue'
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
+import { isMobileView } from '@/composables/settings'
 import { getLandingPage, landingRoute, viewRoute } from '@/utils/landingPage'
 
 let setupChecked = false
+
+/** The phone or the desktop version of a page, following the window when it is resized. */
+function responsivePage(name) {
+  const desktop = defineAsyncComponent(() => import(`@/pages/${name}.vue`))
+  const mobile = defineAsyncComponent(() => import(`@/pages/Mobile${name}.vue`))
+  return defineComponent({
+    name: `Responsive${name}`,
+    render: () => h(isMobileView.value ? mobile : desktop),
+  })
+}
 
 // sent with the page boot, so the redirect needs no request and nothing renders first
 function needsSetup() {
@@ -35,6 +47,11 @@ const routes = [
     component: () => import('@/pages/Dashboard.vue'),
   },
   {
+    path: '/today',
+    name: 'Today',
+    component: () => import('@/pages/Today.vue'),
+  },
+  {
     alias: '/leads',
     path: '/leads/view/:viewType?',
     name: 'Leads',
@@ -43,7 +60,7 @@ const routes = [
   {
     path: '/leads/:leadId',
     name: 'Lead',
-    component: () => import(`@/pages/${handleMobileView('Lead')}.vue`),
+    component: responsivePage('Lead'),
     props: true,
   },
   {
@@ -55,7 +72,7 @@ const routes = [
   {
     path: '/deals/:dealId',
     name: 'Deal',
-    component: () => import(`@/pages/${handleMobileView('Deal')}.vue`),
+    component: responsivePage('Deal'),
     props: true,
   },
   {
@@ -79,7 +96,7 @@ const routes = [
   {
     path: '/contacts/:contactId',
     name: 'Contact',
-    component: () => import(`@/pages/${handleMobileView('Contact')}.vue`),
+    component: responsivePage('Contact'),
     props: true,
   },
   {
@@ -91,7 +108,7 @@ const routes = [
   {
     path: '/organizations/:organizationId',
     name: 'Organization',
-    component: () => import(`@/pages/${handleMobileView('Organization')}.vue`),
+    component: responsivePage('Organization'),
     props: true,
   },
   {
@@ -142,12 +159,6 @@ const routes = [
   },
 ]
 
-const isMobileView = () => window.innerWidth < 768
-
-const handleMobileView = (componentName) => {
-  return isMobileView() ? `Mobile${componentName}` : componentName
-}
-
 async function mobileHomeRoute() {
   const { views, getDefaultView } = viewsStore()
   await views.promise
@@ -196,7 +207,7 @@ router.beforeEach(async (to, from, next) => {
     next({ name: 'Not Permitted' })
   } else if (to.name === 'Not Permitted' && isLoggedIn && isCrmUser()) {
     next({ name: 'Home' })
-  } else if (to.name === 'Home' && isLoggedIn && isMobileView()) {
+  } else if (to.name === 'Home' && isLoggedIn && isMobileView.value) {
     next(await mobileHomeRoute())
   } else if (to.name === 'Home' && isLoggedIn && from === START_LOCATION) {
     const landing = await landingPageRoute()
@@ -208,7 +219,8 @@ router.beforeEach(async (to, from, next) => {
     next({ name: 'Invalid Page' })
   } else if (['Deal', 'Lead'].includes(to.name) && !to.hash) {
     let storageKey = to.name === 'Deal' ? 'lastDealTab' : 'lastLeadTab'
-    const activeTab = localStorage.getItem(storageKey) || 'activity'
+    const firstTab = isMobileView.value ? 'details' : 'activity'
+    const activeTab = localStorage.getItem(storageKey) || firstTab
     const hash = '#' + activeTab
     next({ ...to, hash })
   } else if (

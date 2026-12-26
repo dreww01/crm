@@ -5,6 +5,7 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
+import LucideCalendarCheck from '~icons/lucide/calendar-check'
 import LucideHouse from '~icons/lucide/house'
 import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
@@ -17,6 +18,7 @@ export const navigationItems = [
     route: 'Dashboard',
     desktopOnly: true,
   },
+  { label: 'Today', icon: LucideCalendarCheck, route: 'Today' },
   { label: 'Leads', icon: LeadsIcon, route: 'Leads' },
   { label: 'Deals', icon: DealsIcon, route: 'Deals' },
   { label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },

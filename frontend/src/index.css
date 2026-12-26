@@ -1,6 +1,16 @@
 @import 'frappe-ui/style.css';
 
 @layer components {
+  /* finger-sized fields and buttons on phones, tablets and narrow windows, where this class is on */
+  @media (max-width: 1023px) {
+    .touch-controls :is(button, input:not([type='checkbox']), select) {
+      min-height: 44px;
+    }
+    .touch-controls button {
+      min-width: 44px;
+    }
+  }
+
   .prose-f {
     @apply break-words
 			max-w-none
@@ -38,4 +48,11 @@
 /* mentions show a hover card, so use the arrow instead of the text cursor */
 .mention[data-id] {
   cursor: default;
+}
+
+/* finger-sized menu rows where the left menu is folded away: phones, tablets, narrow windows */
+@media (max-width: 1023px) {
+  :is([role='menuitem'], [role='option']) {
+    min-height: 44px;
+  }
 }

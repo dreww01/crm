@@ -1,8 +1,10 @@
 <template>
   <Button
-    :label="__('Kanban settings')"
+    :label="hideLabel ? undefined : __('Kanban settings')"
+    :aria-label="__('Kanban settings')"
     v-bind="$attrs"
-    :iconLeft="KanbanIcon"
+    :icon="hideLabel ? KanbanIcon : undefined"
+    :iconLeft="hideLabel ? undefined : KanbanIcon"
     @click="showDialog = true"
   />
   <Dialog v-model:open="showDialog" :title="__('Kanban Settings')">
@@ -118,6 +120,7 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  hideLabel: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update'])

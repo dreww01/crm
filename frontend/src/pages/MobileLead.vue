@@ -1,7 +1,7 @@
 <template>
   <LayoutHeader>
     <header
-      class="relative flex h-10.5 items-center justify-between gap-2 py-2.5 pl-2"
+      class="touch-controls relative flex h-12 items-center justify-between gap-2 py-2.5 pl-2"
     >
       <Breadcrumbs :items="breadcrumbs">
         <template #prefix="{ item }">
@@ -38,10 +38,16 @@
   </LayoutHeader>
   <div
     v-if="doc.name"
-    class="flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
+    class="touch-controls flex items-center justify-between gap-2 border-b px-3 py-1.5"
   >
-    <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
-    <div class="flex items-center gap-2">
+    <WhatsAppChatButton class="flex-1" :phone="doc.mobile_no" />
+    <AssignTo
+      v-if="isShown('sales_buttons')"
+      v-model="assignees.data"
+      doctype="CRM Lead"
+      :docname="leadId"
+    />
+    <div class="flex items-center gap-2 empty:hidden">
       <CustomActions
         v-if="document._actions?.length"
         :actions="document._actions"
@@ -51,6 +57,7 @@
         :actions="document.actions"
       />
       <Tooltip
+        v-if="isShown('sales_buttons')"
         :disabled="!isLeadConversionDisabled"
         :text="__('Cannot convert a lost lead to deal')"
       >
@@ -73,7 +80,7 @@
       class="flex flex-1 overflow-auto flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-3 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
     >
       <template #tab-panel="{ tab }">
-        <div v-if="tab.name == 'Details'">
+        <div v-if="tab.name == 'Details'" class="touch-controls">
           <SLASection
             v-if="doc.sla_status"
             v-model="doc"
@@ -84,7 +91,7 @@
             class="flex flex-1 flex-col justify-between overflow-hidden"
           >
             <SidePanelLayout
-              :sections="sections.data"
+              :sections="shownLeadSections(sections.data)"
               doctype="CRM Lead"
               :docname="leadId"
               @reload="sections.reload"
@@ -152,8 +159,10 @@ import AssignTo from '@/components/AssignTo.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import SLASection from '@/components/SLASection.vue'
 import CustomActions from '@/components/CustomActions.vue'
+import WhatsAppChatButton from '@/components/WhatsAppChatButton.vue'
 import { setupCustomizations, isTranslatable } from '@/utils'
 import { getView } from '@/utils/view'
+import { isLeadTabShown, isShown, shownLeadSections } from '@/utils/simpleView'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
@@ -355,7 +364,10 @@ const tabs = computed(() => {
       condition: () => whatsappEnabled.value,
     },
   ]
-  return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
+  return tabOptions.filter(
+    (tab) =>
+      isLeadTabShown(tab.name) && (tab.condition ? tab.condition() : true),
+  )
 })
 
 const { activeTab } = useActiveTabManager(tabs, 'lastLeadTab')

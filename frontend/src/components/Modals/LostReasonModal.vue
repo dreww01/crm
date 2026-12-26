@@ -8,7 +8,7 @@
           ])
         }}
       </div>
-      <div class="flex flex-col gap-3">
+      <div class="touch-controls flex flex-col gap-3">
         <div>
           <div class="mb-2 text-sm text-ink-gray-5">
             {{ __('Lost Reason') }}
@@ -38,7 +38,7 @@
       </div>
     </template>
     <template #actions>
-      <div class="flex justify-between items-center gap-2">
+      <div class="touch-controls flex justify-between items-center gap-2">
         <div><ErrorMessage :message="error" /></div>
         <div class="flex gap-2">
           <Button :label="__('Cancel')" @click="cancel" />

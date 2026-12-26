@@ -30,12 +30,16 @@
       allowedViews: ['list', 'group_by', 'kanban'],
       groupSummary: true,
       groupByExclude: ['naming_series', 'docstatus'],
+      skipCardOrderPrompt: true,
     }"
     @clearFilters="clearBriefFilters"
   />
   <KanbanView
     v-if="route.params.viewType == 'kanban'"
     v-model="leads"
+    compact
+    :showActions="isShown('card_icons')"
+    :showColumnControls="isShown('column_controls')"
     :options="{
       getRoute: (row) => getRoute(row.name),
       onNewClick: (column) => onNewClick(column),
@@ -192,6 +196,15 @@
             size="xs"
           />
         </div>
+        <div
+          v-else-if="fieldName === 'custom_follow_up_date'"
+          class="flex items-center gap-1.5 truncate text-base"
+          :class="getRow(itemName, fieldName).late && 'text-ink-red-7'"
+        >
+          <span class="lucide-calendar size-4 shrink-0" aria-hidden="true" />
+          {{ getRow(itemName, fieldName).label }}
+          <span v-if="getRow(itemName, fieldName).late">{{ __('late') }}</span>
+        </div>
         <div v-else class="truncate text-base">
           {{ getRow(itemName, fieldName).label }}
         </div>
@@ -298,6 +311,7 @@ import { statusesStore } from '@/stores/statuses'
 import { callEnabled } from '@/composables/telephony'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { formatDate, timeAgo, website, formatTime } from '@/utils'
+import { followUpCell, isShown } from '@/utils/simpleView'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { useCrmOnboarding } from '@/composables/onboarding'
@@ -485,6 +499,8 @@ function parseRows(rows, columns = []) {
           label: lead.status,
           color: getLeadStatus(lead.status)?.color,
         }
+      } else if (row == 'custom_follow_up_date' && view_type === 'kanban') {
+        _rows[row] = followUpCell(lead[row], getLeadStatus(lead.status)?.type)
       } else if (row == 'sla_status') {
         let value = lead.sla_status
         let tooltipText = value

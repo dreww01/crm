@@ -15,4 +15,9 @@ describe('navigationItems', () => {
     expect(mobileRoutes).not.toContain('Calendar')
     expect(mobileRoutes).toContain('Leads')
   })
+
+  it('lists Today right above Leads, on phones too', () => {
+    const routes = getNavigationItems({ mobile: true }).map((i) => i.route)
+    expect(routes[routes.indexOf('Leads') - 1]).toBe('Today')
+  })
 })

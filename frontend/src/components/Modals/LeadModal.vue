@@ -30,14 +30,17 @@
               </Dialog.Close>
             </div>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
-            <FieldLayout v-if="tabs.data" :tabs="tabs.data" :data="lead.doc" />
+          <div
+            class="touch-controls min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6"
+          >
+            <FieldLayout v-if="tabs.data" :tabs="shownTabs" :data="lead.doc" />
             <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
           </div>
         </div>
-        <div class="px-4 pb-7 pt-4 sm:px-6">
+        <div class="touch-controls px-4 pb-4 pt-3 sm:px-6 sm:pb-7 sm:pt-4">
           <div class="flex flex-row-reverse gap-2">
             <Button
+              class="max-sm:w-full"
               variant="solid"
               :label="__('Create')"
               :loading="isLeadCreating"
@@ -62,6 +65,7 @@ import { useTelemetry } from '@framework/ui/telemetry'
 import { useCrmOnboarding } from '@/composables/onboarding'
 import { Dialog, createResource } from 'frappe-ui'
 import { useDocument } from '@/data/document'
+import { shownLeadSections } from '@/utils/simpleView'
 import { computed, onMounted, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -110,6 +114,13 @@ const tabs = createResource({
     })
   },
 })
+
+const shownTabs = computed(() =>
+  tabs.data.map((tab) => ({
+    ...tab,
+    sections: shownLeadSections(tab.sections),
+  })),
+)
 
 const createLead = createResource({
   url: 'frappe.client.insert',

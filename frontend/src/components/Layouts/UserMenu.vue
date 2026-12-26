@@ -31,6 +31,7 @@ import {
   showSettings,
   activeSettingsPage,
   isMobileView,
+  closeMobileSidebar,
 } from '@/composables/settings'
 import { Avatar, Dropdown, useColorScheme } from 'frappe-ui'
 import { computed, h } from 'vue'
@@ -72,7 +73,7 @@ const menu = computed(() =>
 
 function openProfileSettings() {
   activeSettingsPage.value = __('Profile')
-  showSettings.value = true
+  closeMobileSidebar(() => (showSettings.value = true))
 }
 
 // The dot sits in a 16px box so the row's label lines up with the icon rows.

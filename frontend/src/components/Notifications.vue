@@ -74,13 +74,11 @@ import {
   notifications,
   notificationsStore,
 } from '@/stores/notifications'
-import { globalStore } from '@/stores/global'
 import { groupNotifications, notificationCategory } from '@/utils/notifications'
 import { onClickOutside, useEventListener } from '@vueuse/core'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref } from 'vue'
 
-const { $socket } = globalStore()
 const { mark_as_read, toggle, mark_doc_as_read } = notificationsStore()
 const { capture } = useTelemetry()
 
@@ -127,14 +125,4 @@ function markAllAsRead() {
   capture('notification_mark_all_as_read')
   mark_as_read.reload()
 }
-
-onBeforeUnmount(() => {
-  $socket.off('crm_notification')
-})
-
-onMounted(() => {
-  $socket.on('crm_notification', () => {
-    notifications.reload()
-  })
-})
 </script>

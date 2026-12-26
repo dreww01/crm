@@ -17,12 +17,18 @@
         :actions="document.actions"
       />
       <EnrichFromWebsite
+        v-if="isShown('sales_buttons')"
         doctype="CRM Lead"
         :docname="leadId"
         :website="doc.website"
         @done="onEnriched"
       />
-      <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
+      <AssignTo
+        v-if="isShown('sales_buttons')"
+        v-model="assignees.data"
+        doctype="CRM Lead"
+        :docname="leadId"
+      />
       <Dropdown v-if="doc && document.statuses" :options="statuses" align="end">
         <template #default="{ open }">
           <Button
@@ -36,7 +42,9 @@
           </Button>
         </template>
       </Dropdown>
+      <WhatsAppChatButton :phone="doc.mobile_no" />
       <Tooltip
+        v-if="isShown('sales_buttons')"
         :disabled="!isLeadConversionDisabled"
         :text="__('Cannot convert a lost lead to deal')"
       >
@@ -147,6 +155,7 @@
                 />
 
                 <Button
+                  v-if="isShown('sales_buttons')"
                   :tooltip="__('Send an Email')"
                   :icon="Email2Icon"
                   @click="
@@ -158,6 +167,7 @@
                   "
                 />
                 <Button
+                  v-if="isShown('sales_buttons')"
                   :tooltip="__('Go to Website')"
                   :icon="LinkIcon"
                   @click="
@@ -209,7 +219,7 @@
         class="flex flex-1 flex-col justify-between overflow-hidden"
       >
         <SidePanelLayout
-          :sections="sections.data"
+          :sections="shownLeadSections(sections.data)"
           doctype="CRM Lead"
           :docname="leadId"
           @reload="sections.reload"
@@ -281,6 +291,7 @@ import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
 import SLASection from '@/components/SLASection.vue'
 import CustomActions from '@/components/CustomActions.vue'
+import WhatsAppChatButton from '@/components/WhatsAppChatButton.vue'
 import ConvertToDealModal from '@/components/Modals/ConvertToDealModal.vue'
 import EnrichFromWebsite from '@/components/EnrichFromWebsite.vue'
 import FollowUpPopover from '@/components/FollowUp/FollowUpPopover.vue'
@@ -293,6 +304,7 @@ import {
   isTranslatable,
 } from '@/utils'
 import { getView } from '@/utils/view'
+import { isLeadTabShown, isShown, shownLeadSections } from '@/utils/simpleView'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
@@ -642,7 +654,10 @@ const tabs = computed(() => {
       condition: () => whatsappEnabled.value,
     },
   ]
-  return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
+  return tabOptions.filter(
+    (tab) =>
+      isLeadTabShown(tab.name) && (tab.condition ? tab.condition() : true),
+  )
 })
 
 const { activeTab, changeTabTo } = useActiveTabManager(tabs, 'lastLeadTab')

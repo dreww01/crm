@@ -10,13 +10,13 @@
        after `bg-surface-gray-1` in the utilities layer and would win. -->
   <div class="relative flex h-full bg-surface-gray-1">
     <Sidebar
-      v-model:collapsed="isSidebarCollapsed"
-      :collapsible="!mobile"
+      :collapsible="false"
       :width="mobile ? '260px' : undefined"
       class="peer/sidebar border-r border-outline-gray-1"
+      :class="mobile && '[&_[data-slot=sidebar-item]]:h-11'"
     >
       <div class="flex h-full flex-col p-2">
-        <UserDropdown :isCollapsed="isCollapsed" />
+        <UserDropdown />
 
         <!-- overflow-y-auto forces overflow-x to clip too, which would slice the
              active row's shadow. Widen the scroll box to the sidebar edges and
@@ -54,13 +54,7 @@
               @click="onNotificationsClick"
             >
               <template #prefix>
-                <span class="relative grid size-4 place-items-center">
-                  <NotificationsIcon class="size-4 text-ink-gray-7" />
-                  <span
-                    v-if="isCollapsed && unreadNotificationsCount"
-                    class="absolute -right-1 -top-1 size-1.5 rounded-full bg-surface-gray-9 ring-1 ring-[var(--surface-gray-1)]"
-                  />
-                </span>
+                <NotificationsIcon class="size-4 text-ink-gray-7" />
               </template>
               <!-- Not in #suffix: that slot sits outside the button, so a click on
                    the count would not toggle the panel. -->
@@ -107,8 +101,7 @@
               <SidebarLabel
                 v-if="!hide"
                 divider
-                class="mb-1 mt-4 select-none"
-                :class="!isCollapsed && 'cursor-pointer'"
+                class="mb-1 mt-4 cursor-pointer select-none"
                 @click="toggle()"
               >
                 <span class="flex items-center gap-1.5">
@@ -133,12 +126,7 @@
                 <template #prefix>
                   <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
                 </template>
-                <Tooltip
-                  :text="__(link.label)"
-                  side="right"
-                  :hoverDelay="1500"
-                  :disabled="isCollapsed"
-                >
+                <Tooltip :text="__(link.label)" side="right" :hoverDelay="1500">
                   <span class="truncate text-sm">{{ __(link.label) }}</span>
                 </Tooltip>
               </SidebarItem>
@@ -147,7 +135,7 @@
         </div>
 
         <div class="mt-auto flex flex-col gap-2 pt-2">
-          <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
+          <SidebarNoticeStack v-if="!mobile" />
           <SidebarItem
             v-if="canSendFeedback"
             :label="__('Feedback')"
@@ -157,21 +145,13 @@
               <LucideMessageSquare class="size-4 text-ink-gray-7" />
             </template>
           </SidebarItem>
-          <UserMenu :isCollapsed="isCollapsed" />
+          <UserMenu />
         </div>
       </div>
     </Sidebar>
-    <SidebarEdge
-      v-if="!mobile"
-      :collapsed="isCollapsed"
-      @toggle="isSidebarCollapsed = !isSidebarCollapsed"
-    />
+    <SidebarEdge v-if="!mobile" @toggle="toggleSidebar" />
     <Notifications v-if="!mobile" />
   </div>
-
-  <template v-if="!mobile">
-    <Settings />
-  </template>
 </template>
 
 <script setup>
@@ -180,6 +160,7 @@ import Icon from '@/components/Icon.vue'
 import PinIcon from '@/components/Icons/PinIcon.vue'
 import UserDropdown from '@/components/UserDropdown.vue'
 import { getNavigationItems } from '@/utils/navigation'
+import { isRouteShown, isShown } from '@/utils/simpleView'
 import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
 import DealsIcon from '@/components/Icons/DealsIcon.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
@@ -193,13 +174,17 @@ import LucideMessageSquare from '~icons/lucide/message-square'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { hasFlowLauncher } from '@/utils/flowLauncher'
 import { openCommandPalette } from '@/composables/useCommandPalette'
-import Settings from '@/components/Settings/Settings.vue'
 import { viewsStore } from '@/stores/views'
 import {
   unreadNotificationsCount,
   notificationsStore,
 } from '@/stores/notifications'
-import { mobileSidebarOpened, closeMobileSidebar } from '@/composables/settings'
+import {
+  mobileSidebarOpened,
+  closeMobileSidebar,
+  isMobileView,
+  toggleSidebar,
+} from '@/composables/settings'
 import {
   KeyboardShortcut,
   Sidebar,
@@ -212,7 +197,6 @@ import SidebarNoticeStack from '@/components/Layouts/SidebarNoticeStack.vue'
 import { useCanSendTrialFeedback } from '@/composables/trialCard'
 import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
-import { useStorage } from '@vueuse/core'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -225,16 +209,11 @@ const route = useRoute()
 const { getPinnedViews, getPublicViews } = viewsStore()
 const { toggle: toggleNotificationPanel } = notificationsStore()
 
-const isSidebarCollapsed = useStorage('isSidebarCollapsed', false)
-
-// The mobile drawer pins the sidebar open, so it is never visually collapsed
-// even when the stored rail state says otherwise.
-const isCollapsed = computed(() => isSidebarCollapsed.value && !props.mobile)
 const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)
 
-const links = getNavigationItems({ mobile: props.mobile })
-const showFlow = hasFlowLauncher()
+const flowInstalled = hasFlowLauncher()
+const showFlow = computed(() => flowInstalled && isShown('flow'))
 
 const allViews = computed(() => {
   let _views = [
@@ -242,12 +221,14 @@ const allViews = computed(() => {
       name: 'All Views',
       hideLabel: true,
       opened: true,
-      views: links.map((link) => ({
-        label: link.label,
-        icon: link.icon,
-        key: link.route,
-        to: { name: link.route },
-      })),
+      views: getNavigationItems({ mobile: isMobileView.value })
+        .filter((link) => isRouteShown(link.route))
+        .map((link) => ({
+          label: link.label,
+          icon: link.icon,
+          key: link.route,
+          to: { name: link.route },
+        })),
     },
   ]
   if (getPublicViews().length) {

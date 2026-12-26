@@ -1,20 +1,50 @@
 <template>
-  <div class="flex overflow-x-auto h-full">
+  <StageTabs
+    v-if="compact"
+    :columns="columns.map((c) => c.column).filter((c) => !c.delete)"
+    :board="board"
+  />
+  <div
+    ref="board"
+    class="flex overflow-x-auto h-full"
+    :class="
+      compact &&
+      !dragging &&
+      'snap-x snap-mandatory motion-safe:scroll-smooth xl:snap-none'
+    "
+  >
     <Draggable
       v-if="columns"
       :list="columns"
       item-key="column"
       :delay="isTouchScreenDevice() ? 200 : 0"
-      class="flex sm:mx-2.5 mx-2 pb-3.5"
+      class="flex pb-3.5"
+      :class="compact ? 'w-full pt-2 xl:px-2.5 xl:pt-0' : 'sm:mx-2.5 mx-2'"
       @end="updateColumn"
     >
       <template #item="{ element: column }">
         <div
           v-if="!column.column.delete"
-          class="flex flex-col gap-2.5 min-w-72 w-72 hover:bg-surface-gray-2 rounded-6 p-2.5"
+          :data-stage="column.column.name"
+          class="flex flex-col gap-2.5 hover:bg-surface-gray-2 rounded-6"
+          :class="
+            compact
+              ? [
+                  'shrink-0 snap-start w-full px-3 min-[500px]:w-1/2 min-[500px]:p-1.5 md:w-1/3 xl:w-auto xl:min-w-40 xl:flex-1 xl:basis-0',
+                  isSidebarHidden && 'lg:w-1/4',
+                ]
+              : 'min-w-72 w-72 p-2.5'
+          "
         >
-          <div class="flex gap-2 items-center group justify-between">
-            <div class="flex items-center text-base">
+          <!-- on a phone the stage tabs above already name the stage -->
+          <div
+            class="flex gap-2 items-center group justify-between"
+            :class="compact && 'max-[499px]:hidden'"
+          >
+            <div
+              class="flex items-center text-base"
+              :class="compact && 'min-w-0'"
+            >
               <Popover bare>
                 <template #trigger>
                   <Button
@@ -49,10 +79,15 @@
                   </div>
                 </template>
               </Popover>
-              <div class="text-ink-gray-9">{{ column.column.name }}</div>
+              <div class="text-ink-gray-9" :class="compact && 'truncate'">
+                {{ column.column.name }}
+              </div>
+              <div v-if="compact" class="ml-1.5 shrink-0 text-ink-gray-5">
+                {{ column.column.all_count }}
+              </div>
             </div>
             <div class="flex">
-              <Dropdown :options="actions(column)">
+              <Dropdown v-if="showColumnControls" :options="actions(column)">
                 <template #default>
                   <Button
                     class="opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition-opacity"
@@ -64,6 +99,10 @@
               <Button
                 icon="lucide-plus"
                 variant="ghost"
+                :class="
+                  compact &&
+                  'xl:hidden xl:group-hover:inline-flex xl:group-focus-within:inline-flex'
+                "
                 @click="options.onNewClick(column)"
               />
             </div>
@@ -76,7 +115,8 @@
               class="flex flex-col gap-3.5 flex-1"
               :delay="isTouchScreenDevice() ? 200 : 0"
               :data-column="column.column.name"
-              @end="updateColumn"
+              @start="dragging = true"
+              @end="onCardDrop"
             >
               <template #item="{ element: fields }">
                 <div
@@ -113,6 +153,10 @@
 
                   <div
                     class="relative pointer-events-none [&_[data-slot=trigger]]:pointer-events-auto flex flex-col gap-3.5"
+                    :class="
+                      compact &&
+                      '[&>*:last-child]:pr-20 xl:[&>*:last-child]:pr-0'
+                    "
                   >
                     <template v-for="value in column.fields" :key="value">
                       <slot
@@ -129,8 +173,30 @@
                       </slot>
                     </template>
                   </div>
-                  <div class="border-b h-px mt-2.5 mb-2" />
+                  <Dropdown
+                    v-if="compact"
+                    align="end"
+                    :options="moveOptions(column, fields)"
+                  >
+                    <template #default>
+                      <Button
+                        class="!absolute right-1 z-10 !h-11 xl:hidden"
+                        :class="showActions ? 'bottom-12' : 'bottom-1'"
+                        variant="ghost"
+                        :aria-label="
+                          __('Move {0} to another stage', [
+                            fields[titleField] || fields.name,
+                          ])
+                        "
+                        iconRight="lucide-chevron-down"
+                        @click.stop
+                        >{{ __('Move') }}</Button
+                      >
+                    </template>
+                  </Dropdown>
+                  <div v-if="showActions" class="border-b h-px mt-2.5 mb-2" />
                   <div
+                    v-if="showActions"
                     class="relative z-10 pointer-events-none [&_button]:pointer-events-auto"
                   >
                     <slot name="actions" v-bind="{ itemName: fields.name }">
@@ -160,7 +226,11 @@
         </div>
       </template>
     </Draggable>
-    <div class="shrink-0 min-w-64">
+    <div
+      v-if="showColumnControls"
+      class="shrink-0 min-w-64"
+      :class="compact && 'max-xl:hidden'"
+    >
       <Combobox
         :model-value="null"
         :options="deletedColumns"
@@ -187,14 +257,21 @@
   </div>
 </template>
 <script setup>
+import StageTabs from '@/components/Kanban/StageTabs.vue'
 import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import { isTouchScreenDevice, colors, parseColor } from '@/utils'
+import { isSidebarHidden } from '@/composables/settings'
 import Draggable from 'vuedraggable'
 import { Combobox, Dropdown, Popover } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, h, ref } from 'vue'
 
 defineProps({
+  // columns sized to the screen, with counts, stage tabs and a Move button on cards
+  compact: { type: Boolean, default: false },
+  showActions: { type: Boolean, default: true },
+  // the menu of each column, and Add Column
+  showColumnControls: { type: Boolean, default: true },
   options: {
     type: Object,
     default: () => ({
@@ -208,6 +285,10 @@ defineProps({
 const emit = defineEmits(['update', 'loadMore'])
 
 const kanban = defineModel({ type: Object })
+
+const board = ref(null)
+// snapping would pull the board back while a card is dragged past its edge
+const dragging = ref(false)
 
 const titleField = computed(() => {
   return kanban.value?.data?.title_field
@@ -261,6 +342,33 @@ function addColumn(e) {
   columns.value.splice(columns.value.indexOf(column), 1)
   columns.value.push(column)
   updateColumn()
+}
+
+function onCardDrop(d) {
+  dragging.value = false
+  updateColumn(d)
+}
+
+function moveOptions(from, fields) {
+  return columns.value
+    .filter(({ column }) => !column.delete && column.name !== from.column.name)
+    .map((to) => ({
+      label: __(to.column.name),
+      icon: () => h(IndicatorIcon, { class: parseColor(to.column.color) }),
+      onClick: () => moveCard(fields.name, from, to),
+    }))
+}
+
+function moveCard(name, from, to) {
+  const oldIndex = from.data.findIndex((row) => row.name === name)
+  if (oldIndex === -1) return
+  to.data.unshift(...from.data.splice(oldIndex, 1))
+  updateColumn({
+    item: { dataset: { name } },
+    from: { dataset: { column: from.column.name } },
+    to: { dataset: { column: to.column.name } },
+    oldIndex,
+  })
 }
 
 function updateColumn(d, fetchNewColumns = false) {

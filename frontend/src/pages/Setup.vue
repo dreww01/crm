@@ -133,10 +133,9 @@ async function finishSetup() {
   }
   if (!window.matchMedia?.('(min-width: 1024px)').matches) return openHome()
   // Home and the app shell load while the preview grows, so the switch shows no blank frame.
-  shellReady = Promise.all([
-    preloadLayout(window.innerWidth),
-    import('@/pages/Home.vue'),
-  ]).catch(() => {})
+  shellReady = Promise.all([preloadLayout(), import('@/pages/Home.vue')]).catch(
+    () => {},
+  )
   handingOver.value = true
 }
 

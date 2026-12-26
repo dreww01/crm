@@ -216,8 +216,8 @@
                             :model-value="doc[field.fieldname]"
                             :format="getFormat('', '', true, true, false)"
                             :placeholder="field.placeholder"
-                            side="left"
-                            align="start"
+                            :side="isMobileView ? 'bottom' : 'left'"
+                            :align="isMobileView ? 'end' : 'start'"
                             @change="(v) => fieldChange(v, field)"
                           />
                         </div>
@@ -229,8 +229,8 @@
                             :model-value="doc[field.fieldname]"
                             :format="getFormat('', '', true, false, false)"
                             :placeholder="field.placeholder"
-                            side="left"
-                            align="start"
+                            :side="isMobileView ? 'bottom' : 'left'"
+                            :align="isMobileView ? 'end' : 'start'"
                             @change="(v) => fieldChange(v, field)"
                           />
                         </div>

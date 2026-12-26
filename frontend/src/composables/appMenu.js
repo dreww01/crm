@@ -4,6 +4,7 @@ import {
   showSettings,
   activeSettingsPage,
   isMobileView,
+  closeMobileSidebar,
 } from '@/composables/settings'
 import { showAboutModal } from '@/composables/modals'
 import { confirmLoginToFrappeCloud } from '@/composables/frappecloud'
@@ -161,7 +162,7 @@ export function safeRoute(route) {
 
 function openGeneralSettings() {
   activeSettingsPage.value = __('General')
-  showSettings.value = true
+  closeMobileSidebar(() => (showSettings.value = true))
 }
 
 function deskApp() {

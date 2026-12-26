@@ -48,12 +48,10 @@ import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import NotificationFilters from '@/components/NotificationFilters.vue'
 import NotificationRow from '@/components/NotificationRow.vue'
 import { notifications, notificationsStore } from '@/stores/notifications'
-import { globalStore } from '@/stores/global'
 import { groupNotifications, notificationCategory } from '@/utils/notifications'
 import { Breadcrumbs } from 'frappe-ui'
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref } from 'vue'
 
-const { $socket } = globalStore()
 const { mark_as_read, mark_doc_as_read } = notificationsStore()
 
 const read = ref('all')
@@ -67,14 +65,4 @@ const shownGroups = computed(() =>
       (!category.value || notificationCategory(g.latest) === category.value),
   ),
 )
-
-onBeforeUnmount(() => {
-  $socket.off('crm_notification')
-})
-
-onMounted(() => {
-  $socket.on('crm_notification', () => {
-    notifications.reload()
-  })
-})
 </script>

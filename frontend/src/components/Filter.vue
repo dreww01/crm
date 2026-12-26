@@ -4,9 +4,11 @@
       <div class="flex items-center">
         <Button
           :variant="variant"
-          :label="__('Filter')"
+          :label="hideLabel ? undefined : __('Filter')"
+          :aria-label="__('Filter')"
           :class="filters?.size ? 'rounded-r-none' : ''"
-          :iconLeft="FilterIcon"
+          :icon="hideLabel && !filters?.size ? FilterIcon : undefined"
+          :iconLeft="hideLabel && !filters?.size ? undefined : FilterIcon"
         >
           <template v-if="filters?.size" #suffix>
             <div
@@ -189,6 +191,7 @@ const props = defineProps({
   // Fields to offer in place of the doctype's own, such as those two doctypes share
   fields: { type: Array, default: null },
   variant: { type: String, default: 'subtle' },
+  hideLabel: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update'])

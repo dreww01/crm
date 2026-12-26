@@ -1,3 +1,4 @@
+import { useStorage, useWindowSize } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 export const mobileSidebarOpened = ref(false)
@@ -23,7 +24,22 @@ export function onMobileSidebarClosed() {
   afterMobileSidebarClosed = null
 }
 
-export const isMobileView = computed(() => window.innerWidth < 768)
+const { width } = useWindowSize()
+
+export const isMobileView = computed(() => width.value < 768)
+
+// below this the left menu opens over the page instead of taking width from it
+export const isNarrowView = computed(() => width.value < 1024)
+
+// the choice for wide windows, kept in this browser
+export const isSidebarHidden = useStorage('isSidebarCollapsed', false)
+
+export function toggleSidebar() {
+  if (isNarrowView.value) mobileSidebarOpened.value = !mobileSidebarOpened.value
+  else isSidebarHidden.value = !isSidebarHidden.value
+}
+
+watch(isNarrowView, () => (mobileSidebarOpened.value = false))
 
 export const showSettings = ref(false)
 

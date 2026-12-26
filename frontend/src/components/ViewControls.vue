@@ -1,12 +1,12 @@
 <template>
   <div
     v-if="isMobileView"
-    class="flex flex-col justify-between gap-2 sm:px-5 px-3 py-4"
+    class="touch-controls flex flex-col justify-between gap-2 px-3 py-2"
   >
     <div class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-2">
         <FadedScrollableDiv
-          class="flex flex-1 items-center overflow-x-auto -ml-1 h-9"
+          class="flex flex-1 items-center overflow-x-auto -ml-1"
           orientation="horizontal"
         >
           <div
@@ -20,7 +20,6 @@
             />
           </div>
         </FadedScrollableDiv>
-        <div class="-ml-2 h-[70%] border-l" />
         <div class="flex shrink-0 gap-2">
           <Button
             v-if="filterChip"
@@ -54,6 +53,7 @@
             v-model="list"
             :doctype="doctype"
             :default_filters="defaultFilters"
+            hideLabel
             @update="updateFilter"
           />
           <SortBy
@@ -67,6 +67,7 @@
             v-if="route.params.viewType === 'kanban'"
             v-model="list"
             :doctype="doctype"
+            hideLabel
             @update="updateKanbanSettings"
           />
           <ColumnSettings
@@ -157,9 +158,12 @@
       <Button icon="lucide-x" @click="customizeQuickFilter = false" />
     </div>
   </div>
-  <div v-else class="flex items-center justify-between gap-2 px-5 py-4">
+  <div
+    v-else
+    class="touch-controls flex items-center justify-between gap-2 px-3 py-2 lg:px-5 lg:py-4"
+  >
     <FadedScrollableDiv
-      class="flex flex-1 items-center overflow-x-auto -ml-1 h-9"
+      class="flex flex-1 items-center overflow-x-auto -ml-1 lg:h-9"
       orientation="horizontal"
     >
       <div
@@ -213,6 +217,7 @@
           v-model="list"
           :doctype="doctype"
           :default_filters="defaultFilters"
+          :hideLabel="isNarrowView"
           @update="updateFilter"
         />
         <!-- a grouped list sorts from its column headers instead -->
@@ -226,6 +231,7 @@
           v-if="route.params.viewType === 'kanban'"
           v-model="list"
           :doctype="doctype"
+          :hideLabel="isNarrowView"
           @update="updateKanbanSettings"
         />
         <ColumnSettings
@@ -403,7 +409,7 @@ import {
   markRaw,
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { isMobileView } from '@/composables/settings'
+import { isMobileView, isNarrowView } from '@/composables/settings'
 import {
   commandPaletteOpen,
   useCommandPaletteContext,
@@ -1398,9 +1404,24 @@ function revertKanbanCardMove(data) {
   fromColumn.data.splice(restoreAt, 0, row)
 }
 
+// count is how many cards are loaded, all_count how many the column has
+function moveKanbanCount({ from, to }) {
+  for (const { column } of list.value?.data?.data || []) {
+    if (column.name === from) {
+      column.count--
+      column.all_count--
+    }
+    if (column.name === to) {
+      column.count++
+      column.all_count++
+    }
+  }
+}
+
 function persistKanbanColumnOrder(kanbanColumns) {
   if (!kanbanColumns) return
-  viewUpdated.value = true
+  // the card's new column is already saved; only its place in the column is not
+  if (!props.options.skipCardOrderPrompt) viewUpdated.value = true
   if (!defaultParams.value) {
     defaultParams.value = getParams()
   }
@@ -1419,6 +1440,7 @@ function moveKanbanCard(data, fields) {
     fieldname: fields,
   })
     .then(() => {
+      moveKanbanCount(data)
       persistKanbanColumnOrder(data.kanban_columns)
     })
     .catch(() => {
