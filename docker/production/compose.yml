@@ -1,0 +1,148 @@
+# The buyers board as its own stack: own database, own Redis, no published port.
+# The Traefik proxy already on the server reads the labels of "web" and gets the certificate.
+# Needs .env (see env.example) and the two password files in secrets/.
+name: frappe-crm
+
+x-app: &app
+  image: ${CRM_IMAGE}
+  pull_policy: never
+  restart: unless-stopped
+  environment: &env
+    SITE_NAME: ${SITE_NAME}
+    FRAPPE_DB_HOST: crm-db
+    FRAPPE_REDIS_CACHE: redis://crm-redis:6379
+    FRAPPE_REDIS_QUEUE: redis://crm-redis:6379
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+  networks: [internal]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 5m, max-file: "2" }
+
+x-running-app: &running-app
+  <<: *app
+  depends_on:
+    create-site: { condition: service_completed_successfully }
+
+services:
+  crm-db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets: [db_root_password]
+    volumes:
+      - db:/var/lib/mysql
+    networks: [internal]
+    mem_limit: 768m
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  crm-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+    networks: [internal]
+    mem_limit: 256m
+    logging: *logging
+
+  create-site:
+    <<: *app
+    restart: "no"
+    command: create-site.sh
+    environment:
+      <<: *env
+      TIME_ZONE: ${TIME_ZONE}
+    secrets: [db_root_password, admin_password]
+    depends_on:
+      crm-db: { condition: service_healthy }
+      crm-redis: { condition: service_started }
+
+  crm-app:
+    <<: *running-app
+    working_dir: /home/frappe/frappe-bench/sites
+    command: >
+      ../env/bin/gunicorn --bind=0.0.0.0:8000 --workers=2 --threads=4 --worker-class=gthread
+      --worker-tmp-dir=/dev/shm --timeout=120 --max-requests=2000 --max-requests-jitter=200
+      frappe.app:application
+    mem_limit: 1g
+
+  crm-socketio:
+    <<: *running-app
+    command: node apps/frappe/socketio.js
+    mem_limit: 256m
+
+  crm-worker:
+    <<: *running-app
+    command: bench worker --queue short,default,long
+    mem_limit: 512m
+
+  crm-scheduler:
+    <<: *running-app
+    command: bench schedule
+    mem_limit: 256m
+
+  crm-backup:
+    <<: *running-app
+    command: backup.sh
+    environment:
+      <<: *env
+      BACKUP_DAYS: ${BACKUP_DAYS:-7}
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - logs:/home/frappe/frappe-bench/logs
+      - backups:/backups
+    mem_limit: 256m
+
+  web:
+    <<: *running-app
+    command: nginx-entrypoint.sh
+    environment:
+      BACKEND: crm-app:8000
+      SOCKETIO: crm-socketio:9000
+      FRAPPE_SITE_NAME_HEADER: ${SITE_NAME}
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
+    depends_on:
+      crm-app: { condition: service_started }
+      crm-socketio: { condition: service_started }
+    networks: [internal, proxy]
+    mem_limit: 128m
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_NETWORK}
+      traefik.http.middlewares.frappe-crm-https.redirectscheme.scheme: https
+      traefik.http.routers.frappe-crm-http.entrypoints: http
+      traefik.http.routers.frappe-crm-http.rule: Host(`${SITE_NAME}`)
+      traefik.http.routers.frappe-crm-http.middlewares: frappe-crm-https
+      traefik.http.routers.frappe-crm.entrypoints: https
+      traefik.http.routers.frappe-crm.rule: Host(`${SITE_NAME}`)
+      traefik.http.routers.frappe-crm.tls: "true"
+      traefik.http.routers.frappe-crm.tls.certresolver: letsencrypt
+      traefik.http.services.frappe-crm.loadbalancer.server.port: "8080"
+
+volumes:
+  db:
+  sites:
+  logs:
+  backups:
+
+networks:
+  internal:
+  proxy:
+    name: ${PROXY_NETWORK}
+    external: true
+
+secrets:
+  db_root_password:
+    file: ./secrets/db_root_password
+  admin_password:
+    file: ./secrets/admin_password
