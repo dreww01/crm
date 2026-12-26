@@ -1,0 +1,14 @@
+# Local trial settings, loaded automatically by "docker compose" on top of docker-compose.yml.
+services:
+  mariadb:
+    # Newer than docker-compose.yml's 10.8; the trial was set up and checked on it.
+    image: mariadb:11.8
+  frappe:
+    command: bash /workspace/init.local.sh
+    volumes:
+      # The app runs from this clone, so code edits here reach the running site.
+      - ..:/src/crm
+    ports: !override
+      # This Mac only: the site uses the default admin/admin login.
+      - 127.0.0.1:8000:8000
+      - 127.0.0.1:9000:9000
